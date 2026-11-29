@@ -38,4 +38,7 @@ vim.opt.rtp:prepend(lazypath)
 
 require("lazy").setup("plugins", {
   change_detection = { notify = false },
+  -- No plugin here uses LuaRocks (`build = "rockspec"`); disabling silences
+  -- the checkhealth luarocks/hererocks errors and skips needless downloads.
+  rocks = { enabled = false },
 })
