@@ -143,7 +143,7 @@ if command -v stow >/dev/null 2>&1; then
   expect_ok "repo artifacts not linked into \$HOME node_modules" \
     bash -c "[ -z \"\$(ls -A '$fake/.config/opencode/node_modules')\" ]"
   for f in README.md AGENTS.md libs.list .stow-local-ignore .git .gitignore \
-           .agents scripts shell zsh vim nvim tmux termux gnome tests .github; do
+           .agents scripts shell zsh vim nvim tmux termux gnome fonts tests .github; do
     expect_ok "not leaked: $f" bash -c "[ ! -e '$fake/$f' ] && [ ! -L '$fake/$f' ]"
   done
   [ "$test_pj" -eq 1 ] && rm -f "$repo_pj"

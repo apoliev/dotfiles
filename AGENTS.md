@@ -25,6 +25,9 @@ CI: `.github/workflows/ci.yml` (no build step).
   state lives in `~/.local/share/nvim` / `~/.local/state/nvim` (machine-local).
 - Per-area dirs (`zsh/`, `vim/`, `nvim/`, `tmux/`, `shell/`) are NOT stowed — their `install.sh`
   scripts symlink pieces into `~/.oh-my-zsh/custom`, `~/.local/lib`, `~/.vim`, `~/.tmux/plugins`.
+- `fonts/` is NOT stowed: `install.sh` installs the Nerd Font into the CLIENT
+  terminal environment (WSL → Windows side + Windows Terminal settings; desktop
+  Linux → `~/.local/share/fonts`; headless → no-op).
 - `gnome/*.dconf` files are stored here only; no script applies them.
 
 ## Install flow
@@ -67,11 +70,17 @@ set default shell (`chsh -s zsh`) → stow →
 - nvim: lazy.nvim self-bootstraps into `~/.local/share/nvim` on first launch;
   `nvim/install.sh` only runs headless `+Lazy! sync` + `+MasonInstallAll`
   (idempotent). The config lives in `.config/nvim/` (stowed). LSP servers
-  (ruby-lsp, gopls, pyright, typescript-language-server) install via mason;
-  treesitter parsers compile on first run and need nvim >= 0.12 + the
-  `tree-sitter` CLI (both from mise) — older nvim gets a minimal fallback.
+  (the list lives in `lua/plugins/lsp.lua`: ruby-lsp, gopls, pyright,
+  typescript-language-server, vue_ls, jsonls, bashls, lemminx, dockerls,
+  docker-compose) install via mason; treesitter parsers compile on first run
+  and need nvim >= 0.12 + the `tree-sitter` CLI (both from mise) — older
+  nvim gets a minimal fallback. bashls needs `shellcheck` (libs.list /
+  termux libs.list) for lint diagnostics.
   UI icons (lualine, neo-tree, diffview, which-key, trouble) need a Nerd
-  Font in the CLIENT terminal (DejaVu Sans Mono NF; servers don't need it).
+  Font in the CLIENT terminal (DejaVu Sans Mono NF; servers don't need it) —
+  `fonts/install.sh` sets it up (WSL: installs the font on the Windows side
+  and points Windows Terminal defaults at the family; desktop Linux:
+  `~/.local/share/fonts` + fc-cache; headless: no-op).
 
 ## Script conventions
 

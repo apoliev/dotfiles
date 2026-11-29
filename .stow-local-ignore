@@ -5,6 +5,7 @@
 .config/opencode/service\.json
 AGENTS.md
 gnome
+fonts
 libs.list
 node_modules
 ^[./]*nvim(/|$)
