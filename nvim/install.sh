@@ -11,6 +11,14 @@ source "$DIR/../shell/prompt_utils.sh"
 # The package is "neovim" (apt/pkg name); the binary it provides is nvim.
 require_cmds git:git nvim:neovim || exit 1
 
+# The stowed config must be present, or nvim starts empty: lazy.nvim never
+# bootstraps and "+Lazy! sync" dies with a cryptic E492. Link it via stow first.
+nvim_config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/nvim"
+if [ ! -f "$nvim_config_dir/init.lua" ]; then
+  show_error "Neovim config not found at $nvim_config_dir/init.lua — run the 'stow' step first to link it from the repo"
+  exit 1
+fi
+
 # The full config (and thus the Lazy command) only loads on nvim >= 0.11;
 # older builds get init.lua's minimal fallback, so "+Lazy! sync" would fail
 # with E492. Bail out with a hint instead of a misleading error.

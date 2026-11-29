@@ -191,6 +191,8 @@ expect_ok "vim/install.sh checks curl/git/vim" \
   bash -c "grep -q 'require_cmds curl:curl git:git vim:vim' '$REPO_ROOT/vim/install.sh'"
 expect_ok "nvim/install.sh checks git/nvim" \
   bash -c "grep -q 'require_cmds git:git nvim:neovim' '$REPO_ROOT/nvim/install.sh'"
+expect_ok "nvim/install.sh requires a stowed config" \
+  bash -c "grep -qF 'nvim_config_dir' '$REPO_ROOT/nvim/install.sh'"
 expect_ok "nvim/install.sh guards nvim >= 0.11" \
   bash -c "grep -qF 'need >= 0.11' '$REPO_ROOT/nvim/install.sh'"
 expect_ok "nvim/install.sh surfaces headless nvim errors" \
