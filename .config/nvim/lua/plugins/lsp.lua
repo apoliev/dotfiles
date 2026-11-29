@@ -4,8 +4,15 @@
 --
 -- Servers: ruby-lsp (Ruby/Rails, runs the project's RuboCop addon for lint +
 -- format when the bundle has it), gopls (Go), pyright (Python),
--- typescript-language-server (JavaScript/TypeScript).
-local servers = { "ruby_lsp", "gopls", "pyright", "ts_ls" }
+-- typescript-language-server (JavaScript/TypeScript), vue_ls (Volar for
+-- .vue SFCs, pairs with ts_ls), jsonls (schemas come from schemastore, see
+-- plugins/web.lua), bashls (shellcheck diagnostics when installed),
+-- lemminx (XML), dockerls + docker_compose_language_service (Docker).
+local servers = {
+  "ruby_lsp", "gopls", "pyright", "ts_ls",
+  "vue_ls", "jsonls", "bashls", "lemminx",
+  "dockerls", "docker_compose_language_service",
+}
 
 -- lspconfig server name -> mason registry package name
 local packages = {
@@ -13,6 +20,12 @@ local packages = {
   gopls = "gopls",
   pyright = "pyright",
   ts_ls = "typescript-language-server",
+  vue_ls = "vue-language-server",
+  jsonls = "json-lsp", -- mason package for vscode-json-language-server
+  bashls = "bash-language-server",
+  lemminx = "lemminx",
+  dockerls = "dockerfile-language-server",
+  docker_compose_language_service = "docker-compose-language-service",
 }
 
 local function missing_packages()
@@ -69,6 +82,33 @@ return {
       require("mason").setup({})
       require("mason-lspconfig").setup({
         automatic_enable = true, -- enable every installed server
+      })
+
+      -- Vue: canonical setup from the vuejs/language-tools wiki. ts_ls loads
+      -- the @vue/typescript-plugin (ships inside the mason vue-language-server
+      -- package; node resolves the plugin name from that dir's node_modules)
+      -- and attaches to .vue buffers, so volar's forwarded `tsserver/request`s
+      -- find a TS client on the same buffer and tsserver itself understands
+      -- .vue SFCs. vue_ls needs no overrides: recent lspconfig ships the
+      -- tsserver/request forwarder, and takeover/hybridMode toggles are gone
+      -- in Vue Language Tools v3.
+      local vue_plugin = {
+        name = "@vue/typescript-plugin",
+        location = vim.fn.stdpath("data")
+          .. "/mason/packages/vue-language-server/node_modules/@vue/language-server",
+        languages = { "vue" },
+        configNamespace = "typescript",
+      }
+      vim.lsp.config("ts_ls", {
+        init_options = { plugins = { vue_plugin } },
+        filetypes = { "javascript", "javascriptreact", "typescript", "typescriptreact", "vue" },
+        on_attach = function(client)
+          -- volar >= 3.0.2 provides semantic tokens for .vue itself; silence
+          -- the tsserver ones there to avoid doubled highlighting
+          if vim.bo.filetype == "vue" then
+            client.server_capabilities.semanticTokensProvider.full = false
+          end
+        end,
       })
 
       -- nvim-cmp capabilities for every server ("*" = the default overlay)

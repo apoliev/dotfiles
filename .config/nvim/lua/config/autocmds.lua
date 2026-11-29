@@ -13,6 +13,14 @@ vim.api.nvim_create_autocmd("Filetype", {
 -- Slim templates (vim-slim provides the syntax; make detection explicit)
 vim.filetype.add({ extension = { slim = "slim" } })
 
+-- Vue: volar >= 3.0.2 emits a "component" semantic token type; highlight
+-- component tags like types (must be re-applied per colorscheme).
+vim.api.nvim_create_autocmd("ColorScheme", {
+  callback = function()
+    vim.api.nvim_set_hl(0, "@lsp.type.component", { link = "@type" })
+  end,
+})
+
 -- Treesitter highlighting for every filetype that has a parser installed.
 -- Buffers without one keep Neovim's regex highlighting (vim-ruby/vim-slim).
 vim.api.nvim_create_autocmd("FileType", {

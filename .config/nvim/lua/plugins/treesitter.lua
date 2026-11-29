@@ -13,9 +13,10 @@ return {
     -- runs are no-ops. Blocking keeps nvim/install.sh deterministic.
     local ok, err = pcall(function()
       require("nvim-treesitter").install({
-        "bash", "css", "go", "html", "javascript", "json", "lua",
-        "markdown", "markdown_inline", "python", "ruby", "tsx",
-        "typescript", "vim", "vimdoc", "yaml", "zsh",
+        "bash", "css", "dockerfile", "embedded_template", "go", "html",
+        "javascript", "json", "lua", "markdown", "markdown_inline",
+        "python", "ruby", "scss", "sql", "tsx", "typescript", "vim",
+        "vimdoc", "vue", "xml", "yaml", "zsh",
       }):wait(300000)
     end)
     if not ok then

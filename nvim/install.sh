@@ -57,7 +57,9 @@ run_nvim_cmd() {
 # config installs them synchronously); repeated runs are no-ops.
 run_nvim_cmd 'Install/update Neovim plugins...' 'Lazy! sync' || exit 1
 
-# LSP servers via mason (ruby-lsp, gopls, pyright, typescript-language-
-# server). MasonInstallAll waits for the installs to finish; if the network
-# fails here it is not fatal — the config re-runs it on the next nvim launch.
+# LSP servers via mason (see lua/plugins/lsp.lua for the full list:
+# ruby-lsp, gopls, pyright, typescript-language-server, vue_ls, jsonls,
+# bashls, lemminx, dockerls, docker-compose). MasonInstallAll waits for the
+# installs to finish; if the network fails here it is not fatal — the config
+# re-runs it on the next nvim launch.
 run_nvim_cmd 'Install LSP servers (mason)...' 'MasonInstallAll' || exit 1
