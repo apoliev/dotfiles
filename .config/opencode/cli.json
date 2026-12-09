@@ -6,5 +6,8 @@
   "scroll": {
     "speed": 3,
     "acceleration": true
+  },
+  "session": {
+    "thinking": "show"
   }
 }
