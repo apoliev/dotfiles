@@ -21,6 +21,7 @@ python = "latest"
 ripgrep = "latest"
 ruby = "latest"
 rust = "latest"
+sentry-cli = "latest"
 tree-sitter = "latest"
 zoxide = "latest"
 
