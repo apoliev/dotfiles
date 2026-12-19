@@ -20,14 +20,8 @@ CI: `.github/workflows/ci.yml` (no build step).
 - `~/.config/opencode/` is stowed: `cli.json` (TUI settings) only —
   server config (`opencode.jsonc`) and agent definitions live machine-local,
   outside this repo. `service.json` stays machine-local too.
-- `~/.config/nvim/` is stowed: the whole Neovim config (`init.lua` + `lua/`).
-  lazy.nvim writes `lazy-lock.json` into it at runtime — gitignored. Plugin
-  state lives in `~/.local/share/nvim` / `~/.local/state/nvim` (machine-local).
-- Per-area dirs (`zsh/`, `vim/`, `nvim/`, `tmux/`, `shell/`) are NOT stowed — their `install.sh`
+- Per-area dirs (`zsh/`, `vim/`, `tmux/`, `shell/`) are NOT stowed — their `install.sh`
   scripts symlink pieces into `~/.oh-my-zsh/custom`, `~/.local/lib`, `~/.vim`, `~/.tmux/plugins`.
-- `fonts/` is NOT stowed: `install.sh` installs the Nerd Font into the CLIENT
-  terminal environment (WSL → Windows side + Windows Terminal settings; desktop
-  Linux → `~/.local/share/fonts`; headless → no-op).
 - `gnome/*.dconf` files are stored here only; no script applies them.
 
 ## Install flow
@@ -35,7 +29,7 @@ CI: `.github/workflows/ci.yml` (no build step).
 `scripts/ubuntu.sh` (apt/snap) and `scripts/termux.sh` (pkg) duplicate the same step
 order: update system → install packages from `libs.list` / `termux/libs.list` →
 set default shell (`chsh -s zsh`) → stow →
-[ubuntu only: install mise + `mise install` + `mise up`] → run `shell/zsh/vim/nvim/tmux` install scripts.
+[ubuntu only: install mise + `mise install` + `mise up`] → run `shell/zsh/vim/tmux` install scripts.
 
 - Both installers are step dispatchers: no arguments = everything in the
   default order, otherwise only the listed steps (`bash scripts/ubuntu.sh stow zsh`,
@@ -47,19 +41,30 @@ set default shell (`chsh -s zsh`) → stow →
   up front via `require_cmds` (shell/prompt_utils.sh) and fails with an
   `apt`/`pkg` install hint instead of dying halfway through.
 - **Mirror every installer change in both scripts.** Termux never gets mise
-  (`.zshrc` guards the mise plugin with `$TERMUX_VERSION`); nvim comes from
-  `pkg install neovim` there (`termux/libs.list`), from mise on Ubuntu.
+  (`.zshrc` guards the mise plugin with `$TERMUX_VERSION`).
 - Package lists are per-platform with different names (e.g. `gnupg2` vs `gnupg`).
   Ubuntu system packages go in root `libs.list`, Termux in `termux/libs.list`.
-- CLI tools (bat, fd, fzf, jq, ripgrep, node, python, ruby, neovim, go,
-  tree-sitter, opencode, …) come from `.config/mise/config.toml`, **not** libs.list.
+- CLI tools (bat, fd, fzf, jq, ripgrep, node, python, ruby, go,
+  opencode, …) come from `.config/mise/config.toml`, **not** libs.list.
 - Area `install.sh` scripts must stay idempotent: skip existing installs,
   `git pull --ff-only` vendor checkouts, `rm -rf` + `ln -s` for our own links.
 
 ## Where plugins live
 
 - vim: vim-plug; plugin list in `.vimrc` (`Plug` lines); `vim/install.sh` installs
-  vim-plug and runs `:PlugInstall`.
+  vim-plug and runs `:PlugInstall`. Vim is the ONLY editor this repo deploys —
+  the config must stay low-dependency: no Nerd Font requirements (lightline
+  plain separators, text-only highlights), no compilation, and every optional
+  feature is guarded (`executable('fzf')` / `executable('rg')` for the fzf
+  maps, `has('terminal')` for the terminal toggle and the vim-test strategy),
+  so it also works in Termux and for users without admin rights.
+- vim LSP: `vim-lsp` + `mattn/vim-lsp-settings` (the mason analog). The
+  settings plugin owns the per-filetype server registry and installs missing
+  binaries on demand into `~/.vim` (y/n prompt on first open of a file, or
+  `:LspSettingsInstall <server>`); keymaps (`gd`/`gD`/`K`/`gr`/`<leader>rn`/
+  `<leader>ca`) are wired in the `lsp_buffer_enabled` autocmd in `.vimrc`.
+  No server installed = no LSP, the editor still works. Diagnostics live in
+  the quickfix list (`<leader>d` → `:LspDocumentDiagnostics`).
 - tmux: TPM; plugin list in `.tmux.conf` (`@plugin` lines); `tmux/install.sh` clones
   tpm and runs install/update.
 - zsh: oh-my-zsh; custom `copy` plugin + `bira-shell` theme (`zsh/custom`,
@@ -67,20 +72,9 @@ set default shell (`chsh -s zsh`) → stow →
   New oh-my-zsh plugins must also be added to `plugins=(...)` in `.zshrc`.
   A fresh omz install overwrites `~/.zshrc` with its template — `zsh/install.sh`
   re-links the stowed one right after.
-- nvim: lazy.nvim self-bootstraps into `~/.local/share/nvim` on first launch;
-  `nvim/install.sh` only runs headless `+Lazy! sync` + `+MasonInstallAll`
-  (idempotent). The config lives in `.config/nvim/` (stowed). LSP servers
-  (the list lives in `lua/plugins/lsp.lua`: ruby-lsp, gopls, pyright,
-  typescript-language-server, vue_ls, jsonls, bashls, lemminx, dockerls,
-  docker-compose) install via mason; treesitter parsers compile on first run
-  and need nvim >= 0.12 + the `tree-sitter` CLI (both from mise) — older
-  nvim gets a minimal fallback. bashls needs `shellcheck` (libs.list /
-  termux libs.list) for lint diagnostics.
-  UI icons (lualine, neo-tree, diffview, which-key, trouble) need a Nerd
-  Font in the CLIENT terminal (DejaVu Sans Mono NF; servers don't need it) —
-  `fonts/install.sh` sets it up (WSL: installs the font on the Windows side
-  and points Windows Terminal defaults at the family; desktop Linux:
-  `~/.local/share/fonts` + fc-cache; headless: no-op).
+- tagbar needs `universal-ctags` (both libs.list files); fzf maps need `fzf`,
+  the grep maps (`<C-w>f`, `<F5>` TODO search) also need `ripgrep` (Ubuntu
+  libs.list only — Termux has no ripgrep, the maps just stay unmapped there).
 
 ## Script conventions
 

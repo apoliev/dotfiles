@@ -30,6 +30,7 @@ rustc
 shellcheck
 stow
 tmux
+universal-ctags
 unzip
 urlview
 vim

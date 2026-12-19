@@ -5,10 +5,8 @@
 .config/opencode/service\.json
 AGENTS.md
 gnome
-fonts
 libs.list
 node_modules
-^[./]*nvim(/|$)
 package-lock.json
 package.json
 README.md
