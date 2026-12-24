@@ -72,9 +72,11 @@ set default shell (`chsh -s zsh`) → stow →
   New oh-my-zsh plugins must also be added to `plugins=(...)` in `.zshrc`.
   A fresh omz install overwrites `~/.zshrc` with its template — `zsh/install.sh`
   re-links the stowed one right after.
-- tagbar needs `universal-ctags` (both libs.list files); fzf maps need `fzf`,
-  the grep maps (`<C-w>f`, `<F5>` TODO search) also need `ripgrep` (Ubuntu
-  libs.list only — Termux has no ripgrep, the maps just stay unmapped there).
+- tagbar needs `universal-ctags` (Ubuntu libs.list only — it does not install
+  on Termux, `<F8>` is only usable there when ctags exists some other way);
+  fzf maps need `fzf`, the grep maps (`<C-w>f`, `<F5>` TODO search) also need
+  `ripgrep` (Ubuntu libs.list only — Termux has no ripgrep, the maps just stay
+  unmapped there).
 
 ## Script conventions
 
