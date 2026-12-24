@@ -3,6 +3,11 @@
 .gitignore
 .github
 .config/opencode/service\.json
+.config/herdr/\.plugins\.lock
+.config/herdr/herdr[^/]*\.log
+.config/herdr/herdr[^/]*\.sock[^/]*
+.config/herdr/session\.json
+.config/herdr/session-snapshots
 AGENTS.md
 gnome
 libs.list

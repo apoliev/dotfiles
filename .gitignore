@@ -3,3 +3,7 @@
 .config/opencode/package-lock.json
 .config/opencode/bun.lock
 .config/opencode/service.json
+# herdr's runtime lands here on machines where stow tree-folded the dir;
+# only the stowed config belongs in git
+.config/herdr/*
+!.config/herdr/config.toml

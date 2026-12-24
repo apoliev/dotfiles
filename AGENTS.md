@@ -8,18 +8,23 @@ CI: `.github/workflows/ci.yml` (no build step).
 - Repo root **is** the stow package: `stow -d ~/.dotfiles -t "$HOME" .` symlinks
   top-level dotfiles (`.zshrc`, `.vimrc`, `.tmux.conf`, `.irbrc`, `.config/`) into `$HOME`.
 - `stow_home()` pre-creates `~/.config` (`mkdir -p`) so stow folds into it and
-  links only entries from `.config/` (mise, opencode) — if `~/.config` didn't
+  links only entries from `.config/` (mise, opencode, herdr) — if `~/.config` didn't
   exist, stow would symlink the whole directory into the repo and programs
   would write their configs into it.
 - `.stow-local-ignore` excludes non-dotfiles from stowing. **Any new top-level
   file/dir that is not a dotfile must be added there**, or stow symlinks it into `$HOME`.
-  It also ignores `.agents` and opencode's machine-local artifacts (`node_modules`,
+  It also ignores `.agents`, opencode's machine-local artifacts (`node_modules`,
   `package*.json`, `service.json`): opencode keeps its own copies in the real
-  `~/.config/opencode`, and `service.json` holds a secret. Git-cleanliness for
-  those paths lives in the root `.gitignore`.
+  `~/.config/opencode`, and `service.json` holds a secret. Herdr's runtime
+  (sockets, logs, `session.json`, `session-snapshots/`) is ignored the same
+  way. Git-cleanliness for those paths lives in the root `.gitignore`.
 - `~/.config/opencode/` is stowed: `cli.json` (TUI settings) only —
   server config (`opencode.jsonc`) and agent definitions live machine-local,
   outside this repo. `service.json` stays machine-local too.
+- `~/.config/herdr/` is stowed the same way: `config.toml` (theme, UI settings)
+  only — herdr's runtime (sockets, logs, session state) stays machine-local.
+  On fresh machines stow tree-folds the dir, so herdr writes its runtime
+  INTO the repo — that is why it must stay ignored in both ignore lists.
 - Per-area dirs (`zsh/`, `vim/`, `tmux/`, `shell/`) are NOT stowed — their `install.sh`
   scripts symlink pieces into `~/.oh-my-zsh/custom`, `~/.local/lib`, `~/.vim`, `~/.tmux/plugins`.
 - `gnome/*.dconf` files are stored here only; no script applies them.
@@ -67,8 +72,11 @@ set default shell (`chsh -s zsh`) → stow →
   the quickfix list (`<leader>d` → `:LspDocumentDiagnostics`).
 - tmux: TPM; plugin list in `.tmux.conf` (`@plugin` lines); `tmux/install.sh` clones
   tpm and runs install/update.
-- zsh: oh-my-zsh; custom `copy` plugin + `bira-shell` theme (`zsh/custom`,
-  `zsh/themes`) are symlinked into the oh-my-zsh custom dir by `zsh/install.sh`.
+- zsh: oh-my-zsh; custom `copy` + `herdr` plugins and the `bira-shell` theme
+  (`zsh/custom`, `zsh/themes`) are symlinked into the oh-my-zsh custom dir by
+  `zsh/install.sh`. The herdr plugin is vendored here (herdr itself does not
+  manage it); `.zshrc` adds it to `plugins=(...)` guarded by `command -v herdr`
+  (herdr comes from mise, so Termux never gets it).
   New oh-my-zsh plugins must also be added to `plugins=(...)` in `.zshrc`.
   A fresh omz install overwrites `~/.zshrc` with its template — `zsh/install.sh`
   re-links the stowed one right after.

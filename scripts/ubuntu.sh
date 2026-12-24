@@ -108,6 +108,7 @@ stow_home() {
   backup_once "$HOME/.vimrc"
   backup_once "$HOME/.irbrc"
   backup_once "$HOME/.config/opencode/cli.json"
+  backup_once "$HOME/.config/herdr/config.toml"
 
   # ~/.config must exist before stow runs — otherwise stow symlinks the whole
   # directory into the repo and programs write their configs into it

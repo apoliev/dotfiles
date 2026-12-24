@@ -119,6 +119,11 @@ if command -v stow >/dev/null 2>&1; then
   printf '{}\n' >"$fake/.config/opencode/package.json"
   printf 'lock\n' >"$fake/.config/opencode/package-lock.json"
   printf 'ig\n' >"$fake/.config/opencode/.gitignore"
+  # herdr keeps runtime artifacts next to its config in the real
+  # ~/.config/herdr; stow must skip them, same as opencode's
+  mkdir -p "$fake/.config/herdr/session-snapshots"
+  printf 'state\n' >"$fake/.config/herdr/session.json"
+  printf 'log\n' >"$fake/.config/herdr/herdr-server.log"
   # stale repo-side artifacts (opencode once ran inside the repo): must be
   # ignored too, or stow tree-folds/conflicts with the fake $HOME copies
   repo_nm="$REPO_ROOT/.config/opencode/node_modules"
@@ -126,6 +131,10 @@ if command -v stow >/dev/null 2>&1; then
   test_nm=0; test_pj=0
   if [ ! -e "$repo_nm" ]; then mkdir -p "$repo_nm"; test_nm=1; fi
   if [ ! -e "$repo_pj" ]; then printf '{}\n' >"$repo_pj"; test_pj=1; fi
+  # same for herdr's runtime (written into the repo on tree-folded machines)
+  repo_hs="$REPO_ROOT/.config/herdr/herdr.sock"
+  test_hs=0
+  if [ ! -e "$repo_hs" ]; then printf '' >"$repo_hs"; test_hs=1; fi
   expect_ok "stow succeeds" stow -d "$REPO_ROOT" -t "$fake" .
   for l in .zshrc .vimrc .tmux.conf .irbrc; do
     expect_ok "linked: $l" bash -c "[ -L '$fake/$l' ] && [ '$fake/$l' -ef '$REPO_ROOT/$l' ]"
@@ -140,12 +149,20 @@ if command -v stow >/dev/null 2>&1; then
     [ ! -L '$fake/.config/opencode/package.json' ]"
   expect_ok "repo artifacts not linked into \$HOME node_modules" \
     bash -c "[ -z \"\$(ls -A '$fake/.config/opencode/node_modules')\" ]"
+  expect_ok "linked: herdr config.toml" \
+    bash -c "[ -L '$fake/.config/herdr/config.toml' ] && [ '$fake/.config/herdr/config.toml' -ef '$REPO_ROOT/.config/herdr/config.toml' ]"
+  expect_ok "untouched: herdr artifacts" bash -c "
+    [ \"\$(cat '$fake/.config/herdr/session.json')\" = 'state' ] &&
+    [ ! -L '$fake/.config/herdr/session.json' ]"
+  expect_ok "repo herdr artifacts not linked into \$HOME" \
+    bash -c "[ ! -e '$fake/.config/herdr/herdr.sock' ]"
   for f in README.md AGENTS.md libs.list .stow-local-ignore .git .gitignore \
            .agents scripts shell zsh vim tmux termux gnome tests .github; do
     expect_ok "not leaked: $f" bash -c "[ ! -e '$fake/$f' ] && [ ! -L '$fake/$f' ]"
   done
   [ "$test_pj" -eq 1 ] && rm -f "$repo_pj"
   [ "$test_nm" -eq 1 ] && rm -rf "$repo_nm"
+  [ "$test_hs" -eq 1 ] && rm -f "$repo_hs"
   stow -D -d "$REPO_ROOT" -t "$fake" .
   rm -rf "$fake"
 else
@@ -169,6 +186,27 @@ if command -v stow >/dev/null 2>&1; then
     backup_once '$fold/.config/opencode/cli.json' &&
       [ '$fold/.config/opencode/cli.json' -ef '$REPO_ROOT/.config/opencode/cli.json' ] &&
       [ ! -e '$REPO_ROOT/.config/opencode/cli.json.bak' ]"
+  expect_ok "folded: .config/herdr is a symlink into the repo" \
+    bash -c "[ -L '$fold/.config/herdr' ]"
+  # herdr running on a folded machine drops its runtime inside the repo; a
+  # later stow run must ignore it, not conflict with or manage it
+  test_json=0; test_sock=0; test_snap=0
+  if [ ! -e "$REPO_ROOT/.config/herdr/session.json" ]; then
+    printf '' >"$REPO_ROOT/.config/herdr/session.json"; test_json=1
+  fi
+  if [ ! -e "$REPO_ROOT/.config/herdr/herdr.sock" ]; then
+    printf '' >"$REPO_ROOT/.config/herdr/herdr.sock"; test_sock=1
+  fi
+  if [ ! -d "$REPO_ROOT/.config/herdr/session-snapshots" ]; then
+    mkdir -p "$REPO_ROOT/.config/herdr/session-snapshots"
+    printf '{}' >"$REPO_ROOT/.config/herdr/session-snapshots/s1.json"
+    test_snap=1
+  fi
+  expect_ok "restow succeeds with herdr runtime junk in the repo" \
+    stow -d "$REPO_ROOT" -t "$fold" .
+  [ "$test_json" -eq 1 ] && rm -f "$REPO_ROOT/.config/herdr/session.json"
+  [ "$test_sock" -eq 1 ] && rm -f "$REPO_ROOT/.config/herdr/herdr.sock"
+  [ "$test_snap" -eq 1 ] && rm -rf "$REPO_ROOT/.config/herdr/session-snapshots"
   stow -D -d "$REPO_ROOT" -t "$fold" .
   rm -rf "$fold"
 else
@@ -286,6 +324,18 @@ expect_ok "ignores package.json" \
   bash -c "grep -q '^package\.json$' '$REPO_ROOT/.stow-local-ignore'"
 expect_ok "ignores .agents" \
   bash -c "grep -q '^\.agents$' '$REPO_ROOT/.stow-local-ignore'"
+
+echo "== sanity: herdr config is stowed, runtime is not =="
+expect_ok "ubuntu.sh backs up herdr config.toml" \
+  bash -c "grep -q 'backup_once.*herdr/config.toml' '$REPO_ROOT/scripts/ubuntu.sh'"
+expect_ok "termux.sh backs up herdr config.toml" \
+  bash -c "grep -q 'backup_once.*herdr/config.toml' '$REPO_ROOT/scripts/termux.sh'"
+expect_ok "stow ignore covers herdr runtime" \
+  bash -c "grep -q 'herdr.*sock' '$REPO_ROOT/.stow-local-ignore'"
+expect_ok "gitignore covers herdr runtime" \
+  bash -c "grep -q 'config/herdr' '$REPO_ROOT/.gitignore'"
+expect_ok ".zshrc guards the herdr plugin" \
+  bash -c "grep -q 'plugins+=(herdr)' '$REPO_ROOT/.zshrc'"
 
 echo
 echo "passed: $pass, failed: $fail"
