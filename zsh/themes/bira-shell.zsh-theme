@@ -30,21 +30,9 @@ function mise_prompt() {
   fi
 }
 
-# herdr pane indicator; herdr_prompt_info comes from the herdr plugin, so
-# guard on the function for shells where the plugin is not loaded
-function herdr_prompt() {
-  if (( $+functions[herdr_prompt_info] )); then
-    local info="$(herdr_prompt_info)"
-    if [ -n "$info" ]; then
-      echo "%{$fg[magenta]%}‹$info›%{$reset_color%}"
-    fi
-  fi
-}
-
 function environments() {
   arr=(
     "$(git_prompt)"
-    "$(herdr_prompt)"
     "$(mise_prompt ruby red)"
     "$(mise_prompt node green)"
     "$(mise_prompt python blue)"

@@ -61,14 +61,6 @@ ln -s "$DIR/custom/plugins/copy" "$CUSTOM_DIR/plugins/copy" ||
   { show_error 'Failed to link copy plugin'; exit 1; }
 show_success "Success\n"
 
-# custom plugin: herdr (aliases, session picker, prompt helper)
-prompt_txt 'Linking herdr plugin...'
-mkdir -p "$CUSTOM_DIR/plugins"
-rm -rf "$CUSTOM_DIR/plugins/herdr"
-ln -s "$DIR/custom/plugins/herdr" "$CUSTOM_DIR/plugins/herdr" ||
-  { show_error 'Failed to link herdr plugin'; exit 1; }
-show_success "Success\n"
-
 # theme
 prompt_txt 'Linking theme...'
 rm -rf "$CUSTOM_DIR/themes/bira-shell.zsh-theme"

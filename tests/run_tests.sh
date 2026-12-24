@@ -334,8 +334,6 @@ expect_ok "stow ignore covers herdr runtime" \
   bash -c "grep -q 'herdr.*sock' '$REPO_ROOT/.stow-local-ignore'"
 expect_ok "gitignore covers herdr runtime" \
   bash -c "grep -q 'config/herdr' '$REPO_ROOT/.gitignore'"
-expect_ok ".zshrc guards the herdr plugin" \
-  bash -c "grep -q 'plugins+=(herdr)' '$REPO_ROOT/.zshrc'"
 
 echo
 echo "passed: $pass, failed: $fail"

@@ -27,12 +27,6 @@ if [ -z "$TERMUX_VERSION" ] && command -v mise >/dev/null 2>&1; then
   plugins+=(mise)
 fi
 
-# herdr comes from mise, so the guard covers Termux too; the plugin itself
-# bails out early when the herdr binary is missing
-if command -v herdr >/dev/null 2>&1; then
-  plugins+=(herdr)
-fi
-
 setopt interactivecomments
 
 alias ff="fzf --preview 'bat --style=numbers --color=always {}'"

@@ -72,11 +72,8 @@ set default shell (`chsh -s zsh`) → stow →
   the quickfix list (`<leader>d` → `:LspDocumentDiagnostics`).
 - tmux: TPM; plugin list in `.tmux.conf` (`@plugin` lines); `tmux/install.sh` clones
   tpm and runs install/update.
-- zsh: oh-my-zsh; custom `copy` + `herdr` plugins and the `bira-shell` theme
-  (`zsh/custom`, `zsh/themes`) are symlinked into the oh-my-zsh custom dir by
-  `zsh/install.sh`. The herdr plugin is vendored here (herdr itself does not
-  manage it); `.zshrc` adds it to `plugins=(...)` guarded by `command -v herdr`
-  (herdr comes from mise, so Termux never gets it).
+- zsh: oh-my-zsh; custom `copy` plugin + `bira-shell` theme (`zsh/custom`,
+  `zsh/themes`) are symlinked into the oh-my-zsh custom dir by `zsh/install.sh`.
   New oh-my-zsh plugins must also be added to `plugins=(...)` in `.zshrc`.
   A fresh omz install overwrites `~/.zshrc` with its template — `zsh/install.sh`
   re-links the stowed one right after.
