@@ -8,7 +8,7 @@ REPO_ROOT="$(cd "$DIR/.." && pwd)"
 
 source "$REPO_ROOT/shell/prompt_utils.sh"
 
-ALL_STEPS=(update packages chsh stow mise shell zsh vim tmux)
+ALL_STEPS=(update packages chsh stow mise shell zsh vim tmux gnome)
 
 # ---- Steps ---------------------------------------------------------------
 
@@ -127,7 +127,7 @@ stow_home() {
 
 usage() {
   cat <<'EOF'
-Usage: bash scripts/ubuntu.sh [STEP...]
+Usage: bash scripts/ubuntu.sh [STEP...|--except STEP...]
 
 Run the whole Ubuntu setup when called without arguments, or only the
 selected steps — handy on machines where some steps are not allowed.
@@ -142,8 +142,21 @@ Steps:
   zsh       oh-my-zsh + plugins + theme
   vim       vim-plug + theme + plugins
   tmux      TPM + plugins
+  gnome     GNOME Shell extensions + dconf settings + wallpapers
   all       everything, in the default order
   help      show this help
+
+Options:
+  --except STEP...   run every step except the named ones; steps are
+                     space- or comma-separated, the flag may repeat.
+                     Not combinable with an explicit step list. The gnome
+                     step also skips itself when gnome-shell is missing
+                     (Kubuntu and other KDE flavours).
+
+Examples:
+  bash scripts/ubuntu.sh                  # everything
+  bash scripts/ubuntu.sh stow zsh vim     # only these steps
+  bash scripts/ubuntu.sh --except gnome   # everything except gnome
 EOF
 }
 
@@ -167,26 +180,77 @@ run_step() {
     zsh)      bash "$REPO_ROOT/zsh/install.sh" ;;
     vim)      bash "$REPO_ROOT/vim/install.sh" ;;
     tmux)     bash "$REPO_ROOT/tmux/install.sh" ;;
+    gnome)    bash "$REPO_ROOT/gnome/install.sh" ;;
   esac
 }
 
 # ---- Main ----------------------------------------------------------------
 
-explicit=0
+# Positional steps ("only these") and --except ("everything but these") are
+# two modes; --except consumes all following arguments, comma lists work and
+# the flag may repeat.
 steps=()
+excluded=()
+explicit=0
+named_gnome=0 # gnome named positionally — hard-fail without gnome-shell
+saw_all=0
+mode=steps
+
+add_excluded() {
+  local arg="$1" part ok=1
+  IFS=',' read -ra parts <<<"$arg"
+  for part in "${parts[@]}"; do
+    [ -n "$part" ] || continue
+    case " ${ALL_STEPS[*]} " in
+      *" $part "*) excluded+=("$part") ;;
+      *) ok=0; break ;;
+    esac
+  done
+  [ "$ok" = 1 ] || { show_error "Unknown step: $arg"; usage; exit 1; }
+}
 
 if [ $# -eq 0 ]; then
   steps=("${ALL_STEPS[@]}")
 else
-  explicit=1
   for arg in "$@"; do
+    if [ "$mode" = except ]; then
+      # a repeated --except just keeps collecting
+      [ "$arg" = --except ] || add_excluded "$arg"
+      continue
+    fi
     case "$arg" in
-      all) steps=("${ALL_STEPS[@]}") ;;
       help|-h|--help) usage; exit 0 ;;
-      update|packages|chsh|stow|mise|shell|zsh|vim|tmux) steps+=("$arg") ;;
+      # NOT explicit: the kept steps come from the default set, so sudo-only
+      # ones still degrade to a skip (only a named step counts as requested)
+      --except) mode=except ;;
+      all) explicit=1; saw_all=1; steps=("${ALL_STEPS[@]}") ;;
+      gnome) explicit=1; named_gnome=1; steps+=("$arg") ;;
+      update|packages|chsh|stow|mise|shell|zsh|vim|tmux)
+        explicit=1; steps+=("$arg") ;;
       *) show_error "Unknown step: $arg"; usage; exit 1 ;;
     esac
   done
+fi
+
+if [ "${#excluded[@]}" -gt 0 ]; then
+  # "all --except x" is fine (all means everything); a concrete step list
+  # combined with --except is a mistake — refuse instead of guessing
+  if [ "$saw_all" = 0 ] && [ "${#steps[@]}" -gt 0 ]; then
+    show_error 'Use either an explicit step list or --except, not both'
+    usage
+    exit 1
+  fi
+  steps=()
+  for step in "${ALL_STEPS[@]}"; do
+    case " ${excluded[*]} " in
+      *" $step "*) ;;
+      *) steps+=("$step") ;;
+    esac
+  done
+elif [ "$mode" = except ]; then
+  show_error '--except needs at least one step'
+  usage
+  exit 1
 fi
 
 failed=()
@@ -208,6 +272,19 @@ for step in "${steps[@]}"; do
       fi
       ;;
   esac
+
+  # GNOME-less machines (Kubuntu etc.): skip with a warning unless the step
+  # was named explicitly — then fail loudly instead of silently doing nothing
+  if [ "$step" = gnome ] && ! command -v gnome-shell >/dev/null 2>&1; then
+    if [ "$named_gnome" = 1 ]; then
+      show_error "Step 'gnome' needs gnome-shell — is this a GNOME machine?"
+      failed+=("$step")
+    else
+      show_warn "gnome-shell not found — step 'gnome' skipped\n"
+      skipped+=("$step")
+    fi
+    continue
+  fi
 
   if run_step "$step"; then
     :

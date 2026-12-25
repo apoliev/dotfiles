@@ -1,0 +1,13 @@
+[/]
+default-profile-uuid='af81bec7f38d4fa84cda0d576aa90e5c'
+profile-uuids=['af81bec7f38d4fa84cda0d576aa90e5c', '55b49191ec7f1b80949b94706b28c30b']
+window-size=(uint32 190, uint32 48)
+[Profiles/55b49191ec7f1b80949b94706b28c30b]
+label='Simple'
+login-shell=true
+palette='gnome'
+[Profiles/af81bec7f38d4fa84cda0d576aa90e5c]
+custom-command='herdr'
+label='Default'
+palette='gnome'
+use-custom-command=false

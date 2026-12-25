@@ -229,6 +229,10 @@ expect_ok "vimrc uses vim-lsp-settings for LSP servers" \
   bash -c "grep -q 'mattn/vim-lsp-settings' '$REPO_ROOT/.vimrc'"
 expect_ok "tmux/install.sh checks git/tmux" \
   bash -c "grep -q 'require_cmds git:git tmux:tmux' '$REPO_ROOT/tmux/install.sh'"
+expect_ok "gnome/install.sh checks its dependencies" \
+  bash -c "grep -q 'require_cmds dconf:dconf-cli' '$REPO_ROOT/gnome/install.sh'"
+expect_ok "gnome/dump.sh refuses to run without scrub.list paths" \
+  bash -c "grep -q 'refusing to dump' '$REPO_ROOT/gnome/dump.sh'"
 
 echo "== sanity: step dispatchers =="
 t="$(mktemp -d)"
@@ -242,17 +246,27 @@ if bash "$REPO_ROOT/scripts/termux.sh" help >"$t/termux.txt"; then
 else
   bad "termux.sh help runs"
 fi
-for s in update packages chsh stow mise shell zsh vim tmux; do
+for s in update packages chsh stow mise shell zsh vim tmux gnome; do
   expect_ok "ubuntu.sh help lists: $s" grep -qw "$s" "$t/ubuntu.txt"
 done
 for s in update packages chsh stow shell zsh vim tmux; do
   expect_ok "termux.sh help lists: $s" grep -qw "$s" "$t/termux.txt"
 done
+expect_ok "ubuntu.sh help lists: --except" grep -qF -- '--except' "$t/ubuntu.txt"
+expect_ok "termux.sh help lists: --except" grep -qF -- '--except' "$t/termux.txt"
+# Parse-time misuse fails before any step runs, so the real system is safe
+expect_ok "step list + --except together is an error" \
+  bash -c "! bash '$REPO_ROOT/scripts/ubuntu.sh' stow --except gnome >/dev/null 2>&1"
+expect_ok "--except needs at least one step" \
+  bash -c "! bash '$REPO_ROOT/scripts/ubuntu.sh' --except >/dev/null 2>&1"
+expect_ok "--except rejects unknown steps" \
+  bash -c "! bash '$REPO_ROOT/scripts/ubuntu.sh' --except nope >/dev/null 2>&1"
 rm -rf "$t"
 
 echo "== integration: dispatcher without admin rights =="
-# Fake $HOME + fake PATH with every binary except sudo/curl/git/vim/tmux:
-# sudo-only steps must be skipped with a warning, the rest must fail loudly.
+# Fake $HOME + fake PATH with every binary except sudo/curl/git/vim/tmux/
+# gnome-shell: sudo-only steps must be skipped with a warning, the rest must
+# fail loudly. gnome is excluded here — its auto-skip has its own test below.
 make_fake_bin() {
   local dest="$1" d f
   mkdir -p "$dest"
@@ -262,13 +276,13 @@ make_fake_bin() {
       ln -s "$f" "$dest/$(basename "$f")" 2>/dev/null || true
     done
   done
-  rm -f "$dest/sudo" "$dest/curl" "$dest/git" "$dest/vim" "$dest/tmux"
+  rm -f "$dest/sudo" "$dest/curl" "$dest/git" "$dest/vim" "$dest/tmux" "$dest/gnome-shell"
 }
 
 fb="$(mktemp -d)"
 fh="$(mktemp -d)"
 make_fake_bin "$fb"
-if HOME="$fh" PATH="$fb" bash "$REPO_ROOT/scripts/ubuntu.sh" >"$fh/out.txt" 2>&1; then
+if HOME="$fh" PATH="$fb" bash "$REPO_ROOT/scripts/ubuntu.sh" --except gnome >"$fh/out.txt" 2>&1; then
   rc=0
 else
   rc=$?
@@ -279,6 +293,23 @@ done
 expect_ok "dispatcher reports failed steps in order" \
   grep -qF "Failed steps: mise zsh vim tmux" "$fh/out.txt"
 expect_ok "dispatcher exits 1 when steps fail" test "$rc" -eq 1
+rm -rf "$fb" "$fh"
+
+echo "== integration: dispatcher skips gnome without gnome-shell =="
+# Kubuntu and other KDE flavours: the default run must degrade the gnome step
+# to a warning-skip instead of failing
+fb="$(mktemp -d)"
+fh="$(mktemp -d)"
+make_fake_bin "$fb"
+if HOME="$fh" PATH="$fb" bash "$REPO_ROOT/scripts/ubuntu.sh" >"$fh/out.txt" 2>&1; then
+  rc=0
+else
+  rc=$?
+fi
+expect_ok "gnome auto-skips without gnome-shell" \
+  grep -qF "gnome-shell not found — step 'gnome' skipped" "$fh/out.txt"
+expect_ok "gnome skip does not mask the other failures" \
+  grep -qF "Failed steps: mise zsh vim tmux" "$fh/out.txt"
 rm -rf "$fb" "$fh"
 
 echo "== integration: stow self-heals a foreign ~/.zshrc =="
@@ -334,6 +365,16 @@ expect_ok "stow ignore covers herdr runtime" \
   bash -c "grep -q 'herdr.*sock' '$REPO_ROOT/.stow-local-ignore'"
 expect_ok "gitignore covers herdr runtime" \
   bash -c "grep -q 'config/herdr' '$REPO_ROOT/.gitignore'"
+
+echo "== sanity: gnome dumps carry no machine-specific values or secrets =="
+# dump.sh must scrub everything on scrub.list (secrets like API keys,
+# machine ids like eDP-1) and never dump the background / remote-access
+# trees — install.sh owns the background, remote-desktop holds credentials
+expect_ok "dumps are scrubbed" \
+  bash -c "! grep -rE 'sourcecraft|pv1_|keyring-secrets|preferred-monitor-by-connector|right-box-order|enabled-extensions|disabled-extensions|remote-access|remote-desktop' \
+    '$REPO_ROOT/gnome/extensions.dconf' '$REPO_ROOT/gnome/settings.dconf' '$REPO_ROOT/gnome/ptyxis.dconf'"
+expect_ok "every scrub.list line is an absolute dconf key path" \
+  bash -c "grep -vE '^[[:space:]]*(#|$)' '$REPO_ROOT/gnome/scrub.list' | grep -qE '^/org/gnome/.+'"
 
 echo
 echo "passed: $pass, failed: $fail"

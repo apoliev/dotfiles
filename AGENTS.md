@@ -27,21 +27,36 @@ CI: `.github/workflows/ci.yml` (no build step).
   INTO the repo — that is why it must stay ignored in both ignore lists.
 - Per-area dirs (`zsh/`, `vim/`, `tmux/`, `shell/`) are NOT stowed — their `install.sh`
   scripts symlink pieces into `~/.oh-my-zsh/custom`, `~/.local/lib`, `~/.vim`, `~/.tmux/plugins`.
-- `gnome/*.dconf` files are stored here only; no script applies them.
+- `gnome/` is NOT stowed either — `install.sh` applies everything directly
+  (GNOME Shell extensions per `extensions.list`: apt packages / EGO API resolved
+  for the running shell version / GitHub release zips with sha256 check;
+  `extensions.dconf` + `settings.dconf` + `ptyxis.dconf` via `dconf load`;
+  wallpapers from `wallpapers/`; rebuilds `enabled-extensions` from
+  `extensions.list`). `dump.sh` regenerates the dumps from live settings on a
+  configured machine: only allow-listed dconf subtrees are dumped, and keys
+  from `scrub.list` (secrets like API keys, machine ids like `eDP-1`) are
+  stripped from the output. Background/remote-desktop trees are never dumped
+  — `install.sh` owns the background, remote trees hold credentials. Any new
+  dumped subtree ⇒ review the allow-list and `scrub.list` first.
 
 ## Install flow
 
 `scripts/ubuntu.sh` (apt/snap) and `scripts/termux.sh` (pkg) duplicate the same step
 order: update system → install packages from `libs.list` / `termux/libs.list` →
 set default shell (`chsh -s zsh`) → stow →
-[ubuntu only: install mise + `mise install` + `mise up`] → run `shell/zsh/vim/tmux` install scripts.
+[ubuntu only: install mise + `mise install` + `mise up`] → run `shell/zsh/vim/tmux` install scripts →
+[ubuntu only: `gnome/install.sh` — extensions, dconf settings, wallpapers].
 
 - Both installers are step dispatchers: no arguments = everything in the
   default order, otherwise only the listed steps (`bash scripts/ubuntu.sh stow zsh`,
-  `help` lists them; `all` forces the full run). Failed steps are collected and
-  reported at the end; sudo-only steps (`update`, `packages`, `chsh`) are skipped
-  with a warning when the account has no admin rights (an explicitly requested
-  sudo step counts as failed).
+  `help` lists them; `all` forces the full run). `--except STEP...` inverts the
+  selection — runs everything except the named steps; the same parser lives in
+  both installers, and mixing an explicit step list with `--except` is an error.
+  Failed steps are collected and reported at the end; sudo-only steps (`update`,
+  `packages`, `chsh`) are skipped with a warning when the account has no admin
+  rights (an explicitly requested sudo step counts as failed). The gnome step
+  additionally skips itself without `gnome-shell` (KDE flavours) — but fails
+  loudly when `gnome` was requested by name.
 - Area `install.sh` scripts are independent: each one checks its dependencies
   up front via `require_cmds` (shell/prompt_utils.sh) and fails with an
   `apt`/`pkg` install hint instead of dying halfway through.
@@ -49,6 +64,9 @@ set default shell (`chsh -s zsh`) → stow →
   (`.zshrc` guards the mise plugin with `$TERMUX_VERSION`).
 - Package lists are per-platform with different names (e.g. `gnupg2` vs `gnupg`).
   Ubuntu system packages go in root `libs.list`, Termux in `termux/libs.list`.
+  Desktop-specific packages stay out of `libs.list` (it must also install on
+  KDE flavours) — `gnome/install.sh` apt-installs its own extras
+  (`gnome-shell-ubuntu-extensions`) on demand.
 - CLI tools (bat, fd, fzf, jq, ripgrep, node, python, ruby, go,
   opencode, …) come from `.config/mise/config.toml`, **not** libs.list.
 - Area `install.sh` scripts must stay idempotent: skip existing installs,
@@ -82,6 +100,12 @@ set default shell (`chsh -s zsh`) → stow →
   fzf maps need `fzf`, the grep maps (`<C-w>f`, `<F5>` TODO search) also need
   `ripgrep` (Ubuntu libs.list only — Termux has no ripgrep, the maps just stay
   unmapped there).
+- gnome: Shell extensions are not vendored — `gnome/extensions.list` maps each
+  uuid to its source (apt package, extensions.gnome.org pk, GitHub repo) and
+  `gnome/install.sh` downloads at apply time, so versions track the GNOME
+  Shell release of the target machine. `gnome/dump.sh` must be re-run on the
+  home machine to refresh the dconf dumps after GNOME settings change; it
+  refuses to dump when `gnome/scrub.list` has no key paths.
 
 ## Script conventions
 

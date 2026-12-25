@@ -1,0 +1,23 @@
+# Machine-specific and sensitive dconf keys. dump.sh strips them from its
+# output (live settings on this machine are never touched), so they never
+# reach the repository. Format: one absolute dconf key path per line.
+#
+# install.sh does NOT reset these on import: the dumps are the only ingress
+# and they are clean by construction, while blanket resets would wipe real
+# per-machine state when install.sh is re-run on an already set-up machine.
+
+# Names of ai-usagebar keyring entries: the keyring itself never transfers
+# to another machine, and the list only advertises which secrets exist.
+/org/gnome/shell/extensions/ai-usagebar/keyring-secrets
+
+# Laptop display connector — different on every machine.
+/org/gnome/shell/extensions/dash-to-dock/preferred-monitor-by-connector
+
+# Per-session appindicator ids (appindicator-kstatusnotifieritem-…) that are
+# regenerated every session — pure noise outside this machine.
+/org/gnome/shell/extensions/top-bar-organizer/right-box-order
+
+# Enabled/disabled extension sets are owned by extensions.list: install.sh
+# builds enabled-extensions from that file, never from a dump.
+/org/gnome/shell/enabled-extensions
+/org/gnome/shell/disabled-extensions

@@ -65,7 +65,7 @@ stow_home() {
 
 usage() {
   cat <<'EOF'
-Usage: bash scripts/termux.sh [STEP...]
+Usage: bash scripts/termux.sh [STEP...|--except STEP...]
 
 Run the whole Termux setup when called without arguments, or only the
 selected steps.
@@ -81,6 +81,16 @@ Steps:
   tmux      TPM + plugins
   all       everything, in the default order
   help      show this help
+
+Options:
+  --except STEP...   run every step except the named ones; steps are
+                     space- or comma-separated, the flag may repeat.
+                     Not combinable with an explicit step list.
+
+Examples:
+  bash scripts/termux.sh                 # everything
+  bash scripts/termux.sh stow zsh        # only these steps
+  bash scripts/termux.sh --except vim    # everything except vim
 EOF
 }
 
@@ -99,19 +109,65 @@ run_step() {
 
 # ---- Main ----------------------------------------------------------------
 
+# Positional steps ("only these") and --except ("everything but these") are
+# two modes; --except consumes all following arguments, comma lists work and
+# the flag may repeat. Same parser as scripts/ubuntu.sh.
 steps=()
+excluded=()
+saw_all=0
+mode=steps
+
+add_excluded() {
+  local arg="$1" part ok=1
+  IFS=',' read -ra parts <<<"$arg"
+  for part in "${parts[@]}"; do
+    [ -n "$part" ] || continue
+    case " ${ALL_STEPS[*]} " in
+      *" $part "*) excluded+=("$part") ;;
+      *) ok=0; break ;;
+    esac
+  done
+  [ "$ok" = 1 ] || { show_error "Unknown step: $arg"; usage; exit 1; }
+}
 
 if [ $# -eq 0 ]; then
   steps=("${ALL_STEPS[@]}")
 else
   for arg in "$@"; do
+    if [ "$mode" = except ]; then
+      # a repeated --except just keeps collecting
+      [ "$arg" = --except ] || add_excluded "$arg"
+      continue
+    fi
     case "$arg" in
-      all) steps=("${ALL_STEPS[@]}") ;;
       help|-h|--help) usage; exit 0 ;;
+      --except) mode=except ;;
+      all) saw_all=1; steps=("${ALL_STEPS[@]}") ;;
       update|packages|chsh|stow|shell|zsh|vim|tmux) steps+=("$arg") ;;
       *) show_error "Unknown step: $arg"; usage; exit 1 ;;
     esac
   done
+fi
+
+if [ "${#excluded[@]}" -gt 0 ]; then
+  # "all --except x" is fine (all means everything); a concrete step list
+  # combined with --except is a mistake — refuse instead of guessing
+  if [ "$saw_all" = 0 ] && [ "${#steps[@]}" -gt 0 ]; then
+    show_error 'Use either an explicit step list or --except, not both'
+    usage
+    exit 1
+  fi
+  steps=()
+  for step in "${ALL_STEPS[@]}"; do
+    case " ${excluded[*]} " in
+      *" $step "*) ;;
+      *) steps+=("$step") ;;
+    esac
+  done
+elif [ "$mode" = except ]; then
+  show_error '--except needs at least one step'
+  usage
+  exit 1
 fi
 
 failed=()

@@ -2,6 +2,7 @@ build-essential
 ca-certificates
 cmake
 curl
+dconf-cli
 duf
 git
 gnupg2

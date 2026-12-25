@@ -1,0 +1,14 @@
+# Enabled GNOME Shell extensions and where to get them: uuid source target.
+#   apt    target = debian package providing the extension
+#   ego    target = pk on extensions.gnome.org; install.sh resolves a version
+#          compatible with the running GNOME Shell via the EGO API
+#   github target = owner/repo; latest release asset *.shell-extension.zip,
+#          verified against the sibling .sha256 asset when present
+# Keep in sync with the live set: gnome-extensions list --enabled
+ubuntu-dock@ubuntu.com                                apt    gnome-shell-ubuntu-extensions
+tiling-assistant@ubuntu.com                           apt    gnome-shell-ubuntu-extensions
+ding@rastersoft.com                                   apt    gnome-shell-ubuntu-extensions
+drive-menu@gnome-shell-extensions.gcampax.github.com  ego    7
+clipboard-indicator@tudmotu.com                       ego    779
+top-bar-organizer@julian.gse.jsts.xyz                 ego    4356
+ai-usagebar@wilfison                                  github wilfison/ai-usagebar
